@@ -58,18 +58,38 @@ def check_witness_matrix(rows, n: int, t: int):
         subsets_checked += 1
     require(subsets_checked == comb(n, t), "subset coverage mismatch")
     red_edges = sum(x.bit_count() for x in red)
+
+    # Inclusion-maximality check: test whether any blue entry (0) can be
+    # flipped to red (1) without creating a red K_(2,2).
+    addable_red = 0
+    for i in range(n):
+        row_i = red[i]
+        for j in range(n):
+            if (row_i >> j) & 1:
+                continue
+            bit_j = 1 << j
+            creates_k22 = any(
+                r != i and (red[r] & bit_j) and (row_i & red[r])
+                for r in range(n)
+            )
+            if not creates_k22:
+                addable_red += 1
+
     return {
         "red_edges": red_edges,
         "row_pairs": comb(n, 2),
         "red_max": red_max,
         "subsets": subsets_checked,
         "blue_max": blue_max,
+        "addable_red": addable_red,
     }
 
 
 def extract_lean_matrix(n: int):
     if n == 18:
-        text = (LEAN_DIR / "BR26Lower.lean").read_text(encoding="utf-8")
+        lean_path = LEAN_DIR / "BR26Lower.lean"
+        require(lean_path.is_file(), "missing required Lean comparison file: lean/BR26Lower.lean")
+        text = lean_path.read_text(encoding="utf-8")
         section = text.split("namespace Witness18")[1]
         match = re.search(
             r"def row .*?:=\s*\[([\d,\s]+)\]\[i\]\?\.getD 0\s+"
@@ -83,7 +103,9 @@ def extract_lean_matrix(n: int):
             for mask in blue_masks
         ]
     fname, defname = ("Ramsey.lean", "pg") if n == 31 else ("BR27Lower.lean", "matrix")
-    text = (LEAN_DIR / fname).read_text(encoding="utf-8")
+    lean_path = LEAN_DIR / fname
+    require(lean_path.is_file(), f"missing required Lean comparison file: lean/{fname}")
+    text = lean_path.read_text(encoding="utf-8")
     match = re.search(
         r"^def "
         + defname
@@ -120,10 +142,15 @@ def verify_all_witnesses():
             stats["red_edges"] == expected_edges,
             f"{filename}: expected {expected_edges} red edges, got {stats['red_edges']}",
         )
-        if match_lean and LEAN_DIR.is_dir():
+        require(
+            stats["addable_red"] == 0,
+            f"{filename}: witness is not inclusion-maximal ({stats['addable_red']} addable red edges)",
+        )
+        if match_lean:
+            require(LEAN_DIR.is_dir(), "missing required lean/ directory for witness comparison")
             lean_rows = extract_lean_matrix(n)
             require(rows == lean_rows, f"{filename} differs from Lean definition")
-            lean_tag = "Lean bit-exact"
+            lean_tag = "Lean bit-exact, maximal"
         else:
             lean_tag = "additional clean maximal witness"
         results[filename] = (rows, stats)
@@ -131,6 +158,7 @@ def verify_all_witnesses():
             f"WITNESS PASS {filename:14s} ({n}x{n}, t={t}) "
             f"edges={stats['red_edges']:3d} max_red={stats['red_max']} "
             f"subsets={stats['subsets']:9d} max_blue={stats['blue_max']} "
+            f"addable_red={stats['addable_red']} "
             f"[{lean_tag}] sha256={digest(path)[:16]}..."
         )
     return results
