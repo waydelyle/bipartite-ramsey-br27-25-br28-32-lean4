@@ -1,0 +1,79 @@
+{
+  "title": "Kernel-Checked Lean 4.36.0 Proofs of BR(2, 7) = 25, BR(2, 8) = 32, and BR(2, 6) >= 19, with an Exact Integer Certificate for BR(2, 9) <= 37",
+  "repository": "waydelyle/bipartite-ramsey-br27-25-br28-32-lean4",
+  "prior_release": {
+    "repository": "waydelyle/bipartite-ramsey-br28-exact-32",
+    "zenodo_doi": "10.5281/zenodo.25770140"
+  },
+  "lean_toolchain": "leanprover/lean4:v4.36.0",
+  "lean_scope": "First kernel-checked zero-native_decide zero-Mathlib Lean 4.36.0 proofs of BR(2, 6) >= 19, BR(2, 7) = 25, and BR(2, 8) = 32; BR(2, 9) <= 37 is verified via an exact pure-integer Python certificate outside Lean.",
+  "zarankiewicz_novelty_disclaimer": "No novelty is claimed for intermediate Zarankiewicz bounds (z(25;2)=130, z(32..35;2), z(36;2)<=224, z(37;2)<=233), which are anticipated or superseded by Collins et al. (2016), Afzaly-McKay, and Davies (hexagon:2612.04024v1, order-six.tex). None of the four core theorems rely on external Zarankiewicz caps.",
+  "three_column_baseline": {
+    "BR(2,5)": {
+      "external_published_literature": "17 exact (Collins et al. 2016)",
+      "own_prior_public_release": "17 exact (control, zenodo.25770140)",
+      "this_work_new_delta": "Unchanged (17 exact)"
+    },
+    "BR(2,6)": {
+      "external_published_literature": "[18, 25] (lower: Adsawatithisakul, Summart, Samana CAST 2017; upper: Goddard, Henning, Oellermann 2000)",
+      "own_prior_public_release": "[18, 22] (zenodo.25770140)",
+      "this_work_new_delta": "[19, 22] (new lower bound BR(2, 6) >= 19 proved in pure Lean 4.36.0 + two maximal 18x18 witnesses: 78 and 79 edges)"
+    },
+    "BR(2,7)": {
+      "external_published_literature": "[25, 35] (lower: Samana & Intarapaiboon IMECS 2017; upper: Goddard, Henning, Oellermann 2000)",
+      "own_prior_public_release": "[25, 26] (zenodo.25770140)",
+      "this_work_new_delta": "25 exact (closed BR(2, 7) <= 25 and formalized both bounds in pure Lean 4.36.0)"
+    },
+    "BR(2,8)": {
+      "external_published_literature": "[32, 44] (lower: PG(2, 5), Ure 1996; Elvey Price, Surani, Zhou EJC 2018; Heering et al. arXiv:2605.12030; upper: Goddard, Henning, Oellermann 2000)",
+      "own_prior_public_release": "32 exact (unformalized C++20/Python proof, zenodo.25770140)",
+      "this_work_new_delta": "First kernel-checked zero-native_decide zero-Mathlib Lean 4.36.0 proof of BR(2, 8) = 32"
+    },
+    "BR(2,9)": {
+      "external_published_literature": "[33, 54] (lower: PG(2, 5) padding; upper: Goddard, Henning, Oellermann 2000)",
+      "own_prior_public_release": "[34, 38] (zenodo.25770140)",
+      "this_work_new_delta": "[34, 37] (new upper bound BR(2, 9) <= 37 via exact pure-integer coupled-flow Farkas certificate outside Lean)"
+    },
+    "BR(2,10)": {
+      "external_published_literature": "[34, 65] (lower: PG(2, 5) padding; upper: Goddard, Henning, Oellermann 2000)",
+      "own_prior_public_release": "[37, 44] (zenodo.25770140)",
+      "this_work_new_delta": "Unchanged ([37, 44])"
+    }
+  },
+  "core_deliverables": {
+    "BR(2,7)_eq_25": {
+      "status": "PASS",
+      "lean_theorem": "main_br_2_7_eq_25 : BipartiteRamseyEq 7 25",
+      "lean_axioms": ["propext", "Classical.choice", "Quot.sound"],
+      "witness": "certificates/witnesses/w7_24.txt",
+      "witness_edges": 120,
+      "rect_certificate_claims": 1837
+    },
+    "BR(2,8)_eq_32": {
+      "status": "PASS",
+      "lean_theorem": "main_br_2_8_eq_32 : BipartiteRamseyEq 8 32",
+      "lean_axioms": ["propext", "Classical.choice", "Quot.sound"],
+      "witness": "certificates/witnesses/w8_31.txt",
+      "witness_edges": 186
+    },
+    "BR(2,6)_ge_19": {
+      "status": "PASS",
+      "lean_theorem": "main_br_2_6_ge_19 : BipartiteRamseyGe 6 19",
+      "lean_axioms": ["propext", "Classical.choice", "Quot.sound"],
+      "witnesses": [
+        {"file": "certificates/witnesses/best18_79.txt", "edges": 79, "lean_match": "Witness18.matrix"},
+        {"file": "certificates/witnesses/w6_18.txt", "edges": 78, "lean_match": null}
+      ]
+    },
+    "BR(2,9)_le_37": {
+      "status": "PASS",
+      "verification_mode": "Standalone exact pure-integer Python verifier outside Lean (certificates/verify_all.py)",
+      "certificate_file": "certificates/exact_flow_cert_br27_br29.json",
+      "distinct_claims": 14038,
+      "farkas_duals": 485,
+      "variable_coefficients": 9863,
+      "impossible_instances": 2037,
+      "floating_point_operations": 0
+    }
+  }
+}

@@ -1,0 +1,27 @@
+name = "BipartiteRamsey"
+version = "0.1.0"
+defaultTargets = ["BipartiteRamsey"]
+moreLeanArgs = ["-j2"]
+
+[[lean_lib]]
+name = "BipartiteRamsey"
+roots = [
+  "Ramsey",
+  "Counting",
+  "Dual",
+  "Core86",
+  "Regular",
+  "Pairing",
+  "Biplane",
+  "QuotData",
+  "Quotient",
+  "Coverage",
+  "Normalize",
+  "BR28Exact",
+  "BR26Lower",
+  "BR27Lower",
+  "BR27UpperComb",
+  "FlowDual",
+  "Rect2421",
+  "Lab22Main"
+]

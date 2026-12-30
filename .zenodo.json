@@ -1,0 +1,29 @@
+{
+  "title": "Kernel-Checked Lean 4.36.0 Proofs of BR(2, 7) = 25, BR(2, 8) = 32, and BR(2, 6) >= 19, with an Exact Integer Certificate for BR(2, 9) <= 37",
+  "description": "Pure Lean 4.36.0 (zero Mathlib, zero native_decide) kernel-checked formal proofs of the bipartite Ramsey numbers BR(2, 7) = 25, BR(2, 8) = 32, and BR(2, 6) >= 19, accompanied by verified explicit lower-bound witness matrices and a standalone exact pure-integer coupled-flow Farkas certificate establishing BR(2, 9) <= 37 outside Lean. Extends prior release 10.5281/zenodo.25770140.",
+  "upload_type": "software",
+  "license": "MIT",
+  "creators": [
+    {
+      "name": "Lyle, Wayde",
+      "affiliation": "Independent (Isle of Man)"
+    }
+  ],
+  "keywords": [
+    "bipartite Ramsey numbers",
+    "combinatorics",
+    "extremal graph theory",
+    "Lean 4",
+    "formal verification",
+    "Farkas certificates",
+    "biplanes",
+    "projective planes"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "10.5281/zenodo.25770140",
+      "relation": "isSupplementTo",
+      "scheme": "doi"
+    }
+  ]
+}
