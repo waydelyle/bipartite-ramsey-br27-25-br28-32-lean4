@@ -201,7 +201,7 @@ def make_witness_figure():
         ("w8_31.txt", "BR(2, 8) = 32", "31 x 31, 186 red edges, PG(2, 5)\nLean: pg (max blue 7)"),
     ]
 
-    fig, axes = plt.subplots(1, 3, figsize=(10.8, 3.95))
+    fig, axes = plt.subplots(1, 3, figsize=(10.8, 4.35))
     fig.patch.set_facecolor("white")
 
     cmap = matplotlib.colors.ListedColormap(["#F1F5F9", "#B91C1C"])
@@ -236,10 +236,10 @@ def make_witness_figure():
         facecolor="white",
         edgecolor="#E2E8F0",
         fontsize=8.6,
-        bbox_to_anchor=(0.5, -0.02),
+        bbox_to_anchor=(0.5, 0.01),
     )
 
-    fig.tight_layout(rect=[0, 0.06, 1, 1], w_pad=1.6)
+    fig.tight_layout(rect=[0, 0.11, 1, 1], w_pad=1.6)
     out = FIG_DIR / "witness_matrices.png"
     fig.savefig(out, dpi=145, bbox_inches="tight")
     plt.close(fig)
