@@ -1,4 +1,9 @@
-import Ramsey
+module
+
+public import Ramsey
+
+@[expose] public section
+
 set_option maxHeartbeats 50000000
 set_option maxRecDepth 4096
 

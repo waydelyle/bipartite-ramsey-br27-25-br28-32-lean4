@@ -1,8 +1,12 @@
-import BR28Exact
-import BR26Lower
-import BR27Lower
-import BR27UpperComb
-import Rect2421
+module
+
+public import BR28Exact
+public import BR26Lower
+public import BR27Lower
+public import BR27UpperComb
+public import Rect2421
+
+@[expose] public section
 
 -- Unified pure Lean 4.36.0 theorems for BR(2, 8) = 32, BR(2, 7) = 25, and BR(2, 6) >= 19.
 -- Zero external libraries; verified solely in the Lean kernel with standard axioms.

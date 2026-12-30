@@ -1,4 +1,9 @@
-import Regular
+module
+
+public import Regular
+
+@[expose] public section
+
 set_option maxHeartbeats 1000000
 def dot (M : Matrix) (i k : Nat) := deg M (I32.filter (M i)) k
 variable {M : Matrix} {i k j p : Nat}

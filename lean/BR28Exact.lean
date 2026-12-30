@@ -1,6 +1,10 @@
-import Biplane
-import Coverage
-import Normalize
+module
+
+public import Biplane
+public import Coverage
+public import Normalize
+
+@[expose] public section
 
 -- Normalization bridge for the paired (16, 6, 2) biplane quotient.
 def Normalizes : Prop :=

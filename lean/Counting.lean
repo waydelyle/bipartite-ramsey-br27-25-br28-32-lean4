@@ -1,4 +1,9 @@
-import Ramsey
+module
+
+public import Ramsey
+
+@[expose] public section
+
 set_option maxHeartbeats 800000
 abbrev L := List Nat
 def tot (s : L) (f : Nat → Nat) := (s.map f).sum

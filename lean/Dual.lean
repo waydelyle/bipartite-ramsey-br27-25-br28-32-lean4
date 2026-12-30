@@ -1,4 +1,9 @@
-import Counting
+module
+
+public import Counting
+
+@[expose] public section
+
 set_option maxHeartbeats 1000000
 
 def Table (m n a b : Nat) : L → Prop

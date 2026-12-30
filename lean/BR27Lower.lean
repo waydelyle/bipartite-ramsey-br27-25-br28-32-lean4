@@ -1,5 +1,10 @@
-import Ramsey
-import BR26Lower
+module
+
+public import Ramsey
+public import BR26Lower
+
+@[expose] public section
+
 set_option maxHeartbeats 100000000
 set_option maxRecDepth 4096
 

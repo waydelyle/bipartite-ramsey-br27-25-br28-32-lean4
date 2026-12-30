@@ -1,0 +1,207 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+version: "v0.4"
+
+project:
+  name: "Pure Lean 4.36.0 Proofs of Bipartite Ramsey Numbers BR(2, 7) = 25, BR(2, 8) = 32, and BR(2, 6) >= 19"
+  description: >-
+    Pure Lean 4.36.0 (zero Mathlib, zero native_decide, zero sorry) kernel-checked
+    formal proofs of the exact bipartite Ramsey numbers BR(2, 7) = 25 and
+    BR(2, 8) = 32 together with the tightened lower bound BR(2, 6) >= 19. Built
+    over the Lean 4.36.0 standard library alone across 18 production modules using
+    strictly the standard axioms [propext, Classical.choice, Quot.sound]. The
+    repository also ships a standalone exact pure-integer coupled-flow Farkas
+    certificate establishing BR(2, 9) <= 37 outside Lean (verified in
+    certificates/verify_all.py); only the three Lean theorems main_br_2_6_ge_19,
+    main_br_2_7_eq_25, and main_br_2_8_eq_32 are claimed as machine-checked in
+    Lean.
+  authors:
+    - "Wayde Lyle"
+  license: "MIT"
+  responsible_maintainers:
+    - "Wayde Lyle"
+
+classification:
+  arxiv: ["math.CO"]
+  msc2020: ["05C55", "05D10"]
+
+sources:
+  - title: "Kernel-Checked Lean 4.36.0 Proofs of BR(2, 7) = 25, BR(2, 8) = 32, and BR(2, 6) >= 19, with an Exact Integer Certificate for BR(2, 9) <= 37"
+    authors:
+      - "Wayde Lyle"
+    type: "original-proof"
+    relationship: "other"
+    note: >-
+      First kernel-checked zero-native_decide zero-Mathlib Lean 4.36.0 proofs of
+      BR(2, 6) >= 19 (tightening [18, 22] to [19, 22] via an explicit maximal
+      18 x 18 witness), BR(2, 7) = 25 (closing the [25, 26] gap via a reflected
+      coupled-flow Farkas certificate for (24, 21, 6, 7) UNSAT plus a
+      combinatorial quadrangle proof at 25 x 25), and BR(2, 8) = 32 (formalizing
+      the PG(2, 5) lower bound, 6-regularity descent, paired (16, 6, 2) biplane
+      quotient normalization, and exhaustive GF(2) flag-parity refutation).
+      Extends prior unformalized release zenodo.25770140. No novelty is claimed
+      for any intermediate Zarankiewicz bounds; none of the core theorems rely
+      on external Zarankiewicz caps.
+  - title: "Exact Determination of the Bipartite Ramsey Number BR(2, 8) = 32"
+    authors:
+      - "Wayde Lyle"
+    id: "https://doi.org/10.5281/zenodo.25770140"
+    location: "https://github.com/waydelyle/bipartite-ramsey-br28-exact-32"
+    type: "other"
+    relationship: "other"
+    note: >-
+      Prior public release by the same author containing an unformalized
+      C++20/Python proof of BR(2, 8) = 32 and prior bounds BR(2, 6) in [18, 22],
+      BR(2, 7) in [25, 26], and BR(2, 9) in [34, 38].
+  - title: "Bipartite Ramsey numbers and Zarankiewicz numbers"
+    authors:
+      - "Wayne Goddard"
+      - "Michael A. Henning"
+      - "Ortrud R. Oellermann"
+    type: "paper"
+    location: "Discrete Mathematics 219 (2000), 85-95"
+    relationship: "background"
+    note: "Classical external upper bounds BR(2, 6) <= 25, BR(2, 7) <= 35, BR(2, 8) <= 44, and BR(2, 9) <= 54."
+  - title: "New lower bounds for bipartite Ramsey numbers"
+    authors:
+      - "R. Samana"
+      - "P. Intarapaiboon"
+    type: "paper"
+    location: "Proceedings of the International MultiConference of Engineers and Computer Scientists (IMECS), 2017"
+    relationship: "background"
+    note: "Classical cyclic 24 x 24 difference-set construction establishing BR(2, 7) >= 25, formalized in lean/BR27Lower.lean."
+  - title: "Lower bounds for bipartite Ramsey numbers"
+    authors:
+      - "P. Adsawatithisakul"
+      - "S. Summart"
+      - "R. Samana"
+    type: "paper"
+    location: "Current Applied Science and Technology (CAST), 2017"
+    relationship: "background"
+    note: "Prior published lower bound BR(2, 6) >= 18."
+  - title: "Incidence-free sets in projective planes"
+    authors:
+      - "Andrew Elvey Price"
+      - "S. Surani"
+      - "Sanming Zhou"
+    type: "paper"
+    location: "Electronic Journal of Combinatorics (EJC), 2018"
+    relationship: "background"
+    note: "Establishes the incidence-free number alpha_5 = 7 of PG(2, 5) underlying the classical BR(2, 8) >= 32 lower bound alongside Ure (1996) and Heering et al. (arXiv:2605.12030), formalized in lean/Ramsey.lean."
+  - title: "Large incidence-free subsets in finite projective planes"
+    authors:
+      - "Philipp Heering"
+      - "Klaus Metsch"
+      - "Vladislav Taranchuk"
+      - "Zsuzsa Weiner"
+    id: "https://arxiv.org/abs/2605.12030"
+    type: "paper"
+    relationship: "background"
+    note: "Related work on incidence-free subsets in finite projective planes including PG(2, 5)."
+  - title: "An upper bound on BR(2, 5) and exact determination BR(2, 5) = 17"
+    authors:
+      - "A. Collins"
+      - "A. Riasanovsky"
+      - "J. Wallace"
+      - "Stanislaw P. Radziszowski"
+    type: "paper"
+    location: "2016"
+    relationship: "background"
+    note: "Classical exact determination BR(2, 5) = 17 used as a control baseline."
+
+related_formalizations: []
+
+status:
+  scope: >-
+    Formalizes and kernel-checks in pure Lean 4.36.0 (zero Mathlib) three
+    bipartite Ramsey theorems exported by Lab22Main: main_br_2_6_ge_19
+    (BR(2, 6) >= 19), main_br_2_7_eq_25 (BR(2, 7) = 25), and main_br_2_8_eq_32
+    (BR(2, 8) = 32), plus the intermediate rectangular exclusion
+    rect_24_21_6_7_unsat. The companion upper bound BR(2, 9) <= 37 is verified
+    outside Lean by the standalone exact pure-integer verifier
+    certificates/verify_all.py on certificates/exact_flow_cert_br27_br29.json
+    and is not part of Challenge.lean or comparator.json. No novelty is claimed
+    for intermediate Zarankiewicz bounds.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: ["propext", "Classical.choice", "Quot.sound"]
+
+automation:
+  methods:
+    - method: "agent"
+      models: ["LLM coding and reasoning agents (Claude and Gemini families)"]
+      framework: "T3 Code / local agent orchestration"
+      tool_setup: >-
+        AI-assisted combinatorial witness search, coupled-flow Farkas dual
+        certificate generation, pure Lean 4.36.0 proof engineering without
+        Mathlib or native_decide, and independent verification tooling, all
+        under human direction and audit.
+      cost:
+        wall_time: "not tracked"
+        spend_usd: "not tracked"
+        hardware: "local macOS workstation (Apple Silicon)"
+      prompting_notes: >-
+        Iterative combinatorial search, orbit-compression and bitmask pruning
+        for decide +kernel lower-bound checks, exact integer Farkas certificate
+        reflection in FlowDual.lean, biplane normalization, and GF(2) parity
+        refutation.
+    - method: "manual"
+      models: []
+      framework: "n/a"
+      tool_setup: >-
+        Human problem selection, three-baseline provenance auditing, explicit
+        non-novelty audit of Zarankiewicz side bounds, Challenge statement
+        review, and release verification.
+      cost:
+        wall_time: "not tracked"
+        spend_usd: "not tracked"
+        hardware: "local macOS workstation (Apple Silicon)"
+      prompting_notes: "n/a"
+  spend_usd: "not tracked"
+  notes: >-
+    Human-directed, AI-assisted mathematical discovery and formalization by
+    Wayde Lyle. Every claimed Lean theorem is mechanically verified in pure
+    Lean 4.36.0 with zero Mathlib, zero sorry, zero native_decide, and standard
+    axioms only, and cross-checked with independent kernels (con-ron and
+    nanoda_bin) and leanchecker.
+
+fidelity:
+  divergences: >-
+    None for the three compared Lean theorems: Challenge.lean defines Matrix,
+    Selection, Box, IsValidMatrix, BipartiteRamseyGe, BipartiteRamseyLe, and
+    BipartiteRamseyEq with zero external imports and matches Lab22Main
+    definitionally. The fourth paper result BR(2, 9) <= 37 is verified by an
+    exact pure-integer Python certificate outside Lean rather than in Lean.
+
+review:
+  status: "self-assessed"
+  reviewers:
+    - "Wayde Lyle"
+  notes: >-
+    Self-assessed before Palomar submission. Verified locally on Lean 4.36.0
+    (zero Mathlib) via lake --wfail build, lake build Challenge, #print axioms
+    on all compared theorems, lake comparator (default Lean kernel plus
+    independent kernels con-ron and nanoda_bin), leanchecker -v across all
+    proof modules, PalomarSubmission contract and source-requirement checks,
+    and certificates/verify_all.py. No external peer review has been conducted.
+
+alignment:
+  statements:
+    - source: "Tightened lower bound BR(2, 6) >= 19 (paper/MANUSCRIPT.md Section 6)"
+      lean: "main_br_2_6_ge_19"
+      module: "Lab22Main"
+      status: "proved"
+      note: "Proves BipartiteRamseyGe 6 19 via the explicit maximal 18 x 18 witness matrix (79 red edges) checked by MaskSearch.scan with decide +kernel."
+    - source: "Exact bipartite Ramsey number BR(2, 7) = 25 (paper/MANUSCRIPT.md Sections 3-4)"
+      lean: "main_br_2_7_eq_25"
+      module: "Lab22Main"
+      status: "proved"
+      note: "Proves BipartiteRamseyEq 7 25 by combining the cyclic 24 x 24 lower bound (BR27Lower) with the reflected Farkas exclusion of (24, 21, 6, 7) (FlowDual, Rect2421) and combinatorial degree-{5, 6} quadrangle elimination (BR27UpperComb)."
+    - source: "Exact bipartite Ramsey number BR(2, 8) = 32 (paper/MANUSCRIPT.md Section 5)"
+      lean: "main_br_2_8_eq_32"
+      module: "Lab22Main"
+      status: "proved"
+      note: "Proves BipartiteRamseyEq 8 32 by combining the PG(2, 5) orbit-reduced lower bound (Ramsey) with 6-regularity descent, paired (16, 6, 2) biplane quotient normalization, and exhaustive GF(2) flag-parity refutation (Core86 through BR28Exact)."
+
+acknowledgements: >-
+  Lean 4 (v4.36.0) standard library and kernel verification ecosystem
+  (leanchecker, lake comparator, con-ron, nanoda_bin).

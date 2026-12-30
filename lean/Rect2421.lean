@@ -1,7 +1,12 @@
-import Ramsey
-import Counting
-import Dual
-import FlowDual
+module
+
+public import Ramsey
+public import Counting
+public import Dual
+public import FlowDual
+
+@[expose] public section
+
 set_option maxRecDepth 8192
 set_option maxHeartbeats 4000000
 

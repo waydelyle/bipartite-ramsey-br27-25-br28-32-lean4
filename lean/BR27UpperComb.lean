@@ -1,5 +1,10 @@
-import Ramsey
-import Counting
+module
+
+public import Ramsey
+public import Counting
+
+@[expose] public section
+
 set_option maxHeartbeats 2000000
 set_option maxRecDepth 4096
 

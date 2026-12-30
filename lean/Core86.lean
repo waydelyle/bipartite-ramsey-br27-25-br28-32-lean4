@@ -1,4 +1,9 @@
-import Dual
+module
+
+public import Dual
+
+@[expose] public section
+
 set_option maxRecDepth 4096
 set_option maxHeartbeats 1500000
 theorem line1 : Bound 2 3 2 3 1 :=

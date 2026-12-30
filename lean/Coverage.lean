@@ -1,4 +1,8 @@
-import Quotient
+module
+
+public import Quotient
+
+@[expose] public section
 
 namespace Quot
 theorem findTail {x : Nat} {xs pool : List Nat} (sub : (x::xs).Sublist pool) :

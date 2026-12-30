@@ -1,0 +1,11 @@
+{
+  "challenge_module": "Challenge",
+  "solution_module": "Lab22Main",
+  "theorem_names": [
+    "main_br_2_6_ge_19",
+    "main_br_2_7_eq_25",
+    "main_br_2_8_eq_32"
+  ],
+  "definition_names": [],
+  "permitted_axioms": ["propext", "Quot.sound", "Classical.choice"]
+}

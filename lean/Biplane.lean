@@ -1,4 +1,9 @@
-import Pairing
+module
+
+public import Pairing
+
+@[expose] public section
+
 set_option maxHeartbeats 1500000
 variable {M : Matrix} {P Q : Nat → Nat} {i k j l : Nat}
 

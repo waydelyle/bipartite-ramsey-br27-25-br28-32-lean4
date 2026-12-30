@@ -1,5 +1,9 @@
-import Biplane
-import Coverage
+module
+
+public import Biplane
+public import Coverage
+
+@[expose] public section
 
 set_option maxHeartbeats 2000000
 

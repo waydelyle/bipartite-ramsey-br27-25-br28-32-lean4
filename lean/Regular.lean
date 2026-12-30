@@ -1,4 +1,9 @@
-import Core86
+module
+
+public import Core86
+
+@[expose] public section
+
 set_option maxHeartbeats 1000000
 def Impossible (m n a b : Nat) :=
   ∀ (M : Matrix) (R C : L), R.length = m → C.length = n → Good M R C a b → False

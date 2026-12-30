@@ -1,4 +1,8 @@
-import Lab22Main
+module
+
+public import Lab22Main
+
+@[expose] public section
 
 -- Independent type and axiom audit for all exported Bipartite Ramsey theorems.
 

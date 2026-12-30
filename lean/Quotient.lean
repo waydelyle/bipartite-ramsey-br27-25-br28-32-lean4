@@ -1,4 +1,9 @@
-import QuotData
+module
+
+public import QuotData
+
+@[expose] public section
+
 set_option maxHeartbeats 5000000
 set_option maxRecDepth 8192
 namespace Quot
