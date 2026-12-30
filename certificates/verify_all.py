@@ -2,48 +2,97 @@
 """Standalone pure-integer verifier for witnesses and the BR(2, 9) <= 37 Farkas certificate.
 
 Uses only the Python standard library. Rejects floating-point numbers, NaN/Inf,
-and duplicate JSON keys. Cross-checks the shipped witness matrices against the
-definitions in ../lean/ and runs hostile negative controls on every trust boundary.
+booleans disguised as integers, and duplicate JSON keys. Cross-checks the shipped
+witness matrices against the definitions in ../lean/, verifies SCOREBOARD.json
+receipts, and runs -O-safe hostile negative controls on every trust boundary.
 """
 
+import argparse
 from collections import Counter
+import copy
 from functools import cache
 from hashlib import sha256
 from itertools import combinations
+import json
 from math import comb
 from pathlib import Path
-import json
 import re
 import sys
+import tempfile
 
 CERT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = CERT_DIR.parent
 WITNESS_DIR = CERT_DIR / "witnesses"
 LEAN_DIR = REPO_ROOT / "lean"
 CERT_PATH = CERT_DIR / "exact_flow_cert_br27_br29.json"
+SCOREBOARD_PATH = REPO_ROOT / "SCOREBOARD.json"
+
+WITNESS_SPECS = (
+    ("w6_18.txt", 18, 6, False, 78),
+    ("best18_79.txt", 18, 6, True, 79),
+    ("w7_24.txt", 24, 7, True, 120),
+    ("w8_31.txt", 31, 8, True, 186),
+)
 
 
 class VerificationError(ValueError):
     pass
 
 
-def require(cond, msg):
+def _require(cond, msg):
     if not cond:
         raise VerificationError(msg)
+
+
+require = _require
+
+
+def _is_exact_int(value) -> bool:
+    return type(value) is int
 
 
 def digest(path: Path) -> str:
     return sha256(path.read_bytes()).hexdigest()
 
 
+def _unique_pairs(pairs):
+    obj = dict(pairs)
+    _require(len(obj) == len(pairs), "duplicate JSON key rejected")
+    return obj
+
+
+def _reject_float(token):
+    raise VerificationError(f"non-integer JSON literal rejected: {token}")
+
+
+def _reject_constant(token):
+    raise VerificationError(f"non-finite JSON constant rejected: {token}")
+
+
+def loads_strict_json(raw):
+    try:
+        return json.loads(
+            raw,
+            parse_float=_reject_float,
+            parse_constant=_reject_constant,
+            object_pairs_hook=_unique_pairs,
+        )
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise VerificationError(f"malformed JSON: {exc}") from exc
+
+
 def check_witness_matrix(rows, n: int, t: int):
-    require(
-        len(rows) == n and all(re.fullmatch(r"[01]{%d}" % n, s) for s in rows),
+    _require(_is_exact_int(n) and n >= 2, f"invalid matrix dimension n={n!r}")
+    _require(_is_exact_int(t) and 2 <= t <= n, f"invalid blue clique target t={t!r}")
+    _require(
+        isinstance(rows, (list, tuple))
+        and len(rows) == n
+        and all(isinstance(s, str) and re.fullmatch(r"[01]{%d}" % n, s) for s in rows),
         f"malformed {n}x{n} binary matrix",
     )
     red = [int(s[::-1], 2) for s in rows]
     red_max = max((p & q).bit_count() for p, q in combinations(red, 2))
-    require(red_max < 2, f"red K_(2,2) detected (max common red = {red_max})")
+    _require(red_max < 2, f"red K_(2,2) detected (max common red = {red_max})")
 
     blue_max = 0
     subsets_checked = 0
@@ -54,9 +103,9 @@ def check_witness_matrix(rows, n: int, t: int):
         common_blue = n - union.bit_count()
         if common_blue > blue_max:
             blue_max = common_blue
-        require(common_blue < t, f"blue K_({t},{t}) detected (common blue = {common_blue})")
+        _require(common_blue < t, f"blue K_({t},{t}) detected (common blue = {common_blue})")
         subsets_checked += 1
-    require(subsets_checked == comb(n, t), "subset coverage mismatch")
+    _require(subsets_checked == comb(n, t), "subset coverage mismatch")
     red_edges = sum(x.bit_count() for x in red)
 
     # Inclusion-maximality check: test whether any blue entry (0) can be
@@ -85,26 +134,33 @@ def check_witness_matrix(rows, n: int, t: int):
     }
 
 
-def extract_lean_matrix(n: int):
+def extract_lean_matrix(n: int, lean_dir: Path = LEAN_DIR):
+    _require(_is_exact_int(n) and n in (18, 24, 31), f"unsupported Lean matrix dimension: {n!r}")
     if n == 18:
-        lean_path = LEAN_DIR / "BR26Lower.lean"
-        require(lean_path.is_file(), "missing required Lean comparison file: lean/BR26Lower.lean")
+        lean_path = lean_dir / "BR26Lower.lean"
+        _require(lean_path.is_file(), "missing required Lean comparison file: lean/BR26Lower.lean")
         text = lean_path.read_text(encoding="utf-8")
-        section = text.split("namespace Witness18")[1]
+        parts = text.split("namespace Witness18")
+        _require(len(parts) >= 2, "missing Witness18 namespace in lean/BR26Lower.lean")
+        section = parts[1]
         match = re.search(
             r"def row .*?:=\s*\[([\d,\s]+)\]\[i\]\?\.getD 0\s+"
             r"def matrix : Matrix := fun i j => !\(row i\)\.testBit j",
             section,
         )
-        require(match is not None, "could not parse Witness18.matrix")
+        _require(match is not None, "could not parse Witness18.matrix")
         blue_masks = [int(x.strip()) for x in match.group(1).split(",")]
+        _require(
+            len(blue_masks) == n and all(0 <= mask < (1 << n) for mask in blue_masks),
+            "malformed Witness18 blue bitmasks",
+        )
         return [
             "".join(str(1 - ((mask >> j) & 1)) for j in range(n))
             for mask in blue_masks
         ]
     fname, defname = ("Ramsey.lean", "pg") if n == 31 else ("BR27Lower.lean", "matrix")
-    lean_path = LEAN_DIR / fname
-    require(lean_path.is_file(), f"missing required Lean comparison file: lean/{fname}")
+    lean_path = lean_dir / fname
+    _require(lean_path.is_file(), f"missing required Lean comparison file: lean/{fname}")
     text = lean_path.read_text(encoding="utf-8")
     match = re.search(
         r"^def "
@@ -117,50 +173,69 @@ def extract_lean_matrix(n: int):
         text,
         re.M,
     )
-    require(match is not None, f"could not parse {fname}:{defname}")
+    _require(match is not None, f"could not parse {fname}:{defname}")
     offsets = {int(x) for x in match.group(1).split(",")}
+    _require(bool(offsets) and all(0 <= x < n for x in offsets), f"invalid offsets in {fname}:{defname}")
     return [
         "".join("1" if (j - i) % n in offsets else "0" for j in range(n))
         for i in range(n)
     ]
 
 
-def verify_all_witnesses():
-    specs = [
-        ("w6_18.txt", 18, 6, False, 78),
-        ("best18_79.txt", 18, 6, True, 79),
-        ("w7_24.txt", 24, 7, True, 120),
-        ("w8_31.txt", 31, 8, True, 186),
-    ]
-    results = {}
-    for filename, n, t, match_lean, expected_edges in specs:
-        path = WITNESS_DIR / filename
-        require(path.is_file(), f"missing witness file {filename}")
+def verify_witness_file(
+    path: Path,
+    n: int,
+    t: int,
+    match_lean: bool,
+    expected_edges: int,
+    lean_dir: Path = LEAN_DIR,
+):
+    _require(_is_exact_int(expected_edges) and expected_edges > 0, f"invalid expected_edges={expected_edges!r}")
+    _require(path.is_file(), f"missing witness file {path.name}")
+    try:
         rows = path.read_text(encoding="ascii").splitlines()
-        stats = check_witness_matrix(rows, n, t)
-        require(
-            stats["red_edges"] == expected_edges,
-            f"{filename}: expected {expected_edges} red edges, got {stats['red_edges']}",
+    except UnicodeDecodeError as exc:
+        raise VerificationError(f"{path.name}: non-ASCII bytes in witness file") from exc
+    stats = check_witness_matrix(rows, n, t)
+    _require(
+        stats["red_edges"] == expected_edges,
+        f"{path.name}: expected {expected_edges} red edges, got {stats['red_edges']}",
+    )
+    _require(
+        stats["addable_red"] == 0,
+        f"{path.name}: witness is not inclusion-maximal ({stats['addable_red']} addable red edges)",
+    )
+    if match_lean:
+        _require(lean_dir.is_dir(), "missing required lean/ directory for witness comparison")
+        lean_rows = extract_lean_matrix(n, lean_dir=lean_dir)
+        _require(rows == lean_rows, f"{path.name} differs from Lean definition")
+        lean_tag = "Lean bit-exact, maximal"
+    else:
+        lean_tag = "additional clean maximal witness"
+    return rows, stats, lean_tag
+
+
+def verify_all_witnesses(witness_dir: Path = WITNESS_DIR, lean_dir: Path = LEAN_DIR, verbose: bool = True):
+    results = {}
+    for filename, n, t, match_lean, expected_edges in WITNESS_SPECS:
+        path = witness_dir / filename
+        rows, stats, lean_tag = verify_witness_file(
+            path,
+            n=n,
+            t=t,
+            match_lean=match_lean,
+            expected_edges=expected_edges,
+            lean_dir=lean_dir,
         )
-        require(
-            stats["addable_red"] == 0,
-            f"{filename}: witness is not inclusion-maximal ({stats['addable_red']} addable red edges)",
-        )
-        if match_lean:
-            require(LEAN_DIR.is_dir(), "missing required lean/ directory for witness comparison")
-            lean_rows = extract_lean_matrix(n)
-            require(rows == lean_rows, f"{filename} differs from Lean definition")
-            lean_tag = "Lean bit-exact, maximal"
-        else:
-            lean_tag = "additional clean maximal witness"
         results[filename] = (rows, stats)
-        print(
-            f"WITNESS PASS {filename:14s} ({n}x{n}, t={t}) "
-            f"edges={stats['red_edges']:3d} max_red={stats['red_max']} "
-            f"subsets={stats['subsets']:9d} max_blue={stats['blue_max']} "
-            f"addable_red={stats['addable_red']} "
-            f"[{lean_tag}] sha256={digest(path)[:16]}..."
-        )
+        if verbose:
+            print(
+                f"WITNESS PASS {filename:14s} ({n}x{n}, t={t}) "
+                f"edges={stats['red_edges']:3d} max_red={stats['red_max']} "
+                f"subsets={stats['subsets']:9d} max_blue={stats['blue_max']} "
+                f"addable_red={stats['addable_red']} "
+                f"[{lean_tag}] sha256={digest(path)[:16]}..."
+            )
     return results
 
 
@@ -249,14 +324,20 @@ def dp_feasible(m: int, n: int, e: int, row_dom) -> bool:
 
 
 def check_farkas_dual(m: int, n: int, e: int, row_dom, col_dom, dual):
-    require(isinstance(dual, dict) and set(dual) == {"y_eq", "y_ub"}, "invalid dual keys")
+    _require(
+        _is_exact_int(m) and _is_exact_int(n) and _is_exact_int(e),
+        "dual state parameters must be exact integers",
+    )
+    _require(isinstance(dual, dict) and set(dual) == {"y_eq", "y_ub"}, "invalid dual keys")
     y_eq = dual["y_eq"]
     y_ub = dual["y_ub"]
-    require(isinstance(y_eq, list) and isinstance(y_ub, list), "dual vectors must be lists")
+    _require(isinstance(y_eq, list) and isinstance(y_ub, list), "dual vectors must be lists")
     k = len(row_dom) + len(col_dom)
-    require(len(y_eq) == 4 + k and len(y_ub) == 2 + 2 * k, "dual dimension mismatch")
-    require(
-        all(type(v) is int for v in y_eq + y_ub) and min(y_ub) >= 0,
+    _require(len(y_eq) == 4 + k and len(y_ub) == 2 + 2 * k, "dual dimension mismatch")
+    _require(
+        all(_is_exact_int(v) for v in y_eq)
+        and all(_is_exact_int(v) for v in y_ub)
+        and min(y_ub) >= 0,
         "dual weights must be exact integers with y_ub >= 0",
     )
 
@@ -283,38 +364,31 @@ def check_farkas_dual(m: int, n: int, e: int, row_dom, col_dom, dual):
                 f_key = ("flow", d, h) if side == 0 else ("flow", h, d)
                 coeffs[f_key] += bal + h * (u_hi - u_lo)
 
-    require(rhs < 0, f"Farkas RHS is not strictly negative: {rhs}")
+    _require(bool(coeffs), "empty dual variable set")
+    _require(rhs < 0, f"Farkas RHS is not strictly negative: {rhs}")
     min_coeff = min(coeffs.values())
-    require(min_coeff >= 0, f"negative variable coefficient: {min_coeff}")
+    _require(min_coeff >= 0, f"negative variable coefficient: {min_coeff}")
     return rhs, len(coeffs)
 
 
-def _unique_pairs(pairs):
-    obj = dict(pairs)
-    require(len(obj) == len(pairs), "duplicate JSON key rejected")
-    return obj
+def load_certificate(cert_path: Path = CERT_PATH):
+    _require(cert_path.is_file(), f"missing certificate file: {cert_path.name}")
+    return loads_strict_json(cert_path.read_bytes())
 
 
-def _reject_float(token):
-    raise VerificationError(f"non-integer JSON literal rejected: {token}")
-
-
-def load_certificate():
-    return json.loads(
-        CERT_PATH.read_bytes(),
-        parse_float=_reject_float,
-        parse_constant=_reject_float,
-        object_pairs_hook=_unique_pairs,
-    )
-
-
-def replay_certificate(data, verbose=True):
-    require(
+def replay_certificate(data, verbose=True, cert_path: Path = CERT_PATH):
+    _require(
         isinstance(data, dict)
         and set(data) == {"max_dim", "claims", "farkas_duals"}
-        and type(data["max_dim"]) is int
+        and _is_exact_int(data["max_dim"])
         and data["max_dim"] == 37,
         "invalid certificate header",
+    )
+    _require(isinstance(data["claims"], list), "certificate claims must be a list")
+    _require(
+        isinstance(data["farkas_duals"], dict)
+        and all(isinstance(k, str) for k in data["farkas_duals"]),
+        "certificate farkas_duals must be a string-keyed dict",
     )
     duals = dict(data["farkas_duals"])
     proved = {}
@@ -325,15 +399,15 @@ def replay_certificate(data, verbose=True):
     target = (37, 37, 9, 9)
 
     for claim in data["claims"]:
-        require(
+        _require(
             isinstance(claim, list)
             and len(claim) == 5
-            and all(type(x) is int for x in claim),
+            and all(_is_exact_int(x) for x in claim),
             f"malformed claim {claim}",
         )
         m, n, a, b, bound = claim
         q = (m, n, a, b)
-        require(
+        _require(
             2 <= a <= m <= 37
             and 2 <= b <= n <= 37
             and q <= transpose_state(q)
@@ -351,7 +425,7 @@ def replay_certificate(data, verbose=True):
             r_dom, c_dom = stabilized_domains(proved, q, e)
             key = f"{m},{n},{a},{b},{e}"
             if key in duals:
-                require(bool(r_dom and c_dom), f"dual supplied for empty domain {key}")
+                _require(bool(r_dom and c_dom), f"dual supplied for empty domain {key}")
                 rhs, n_vars = check_farkas_dual(m, n, e, r_dom, c_dom, duals.pop(key))
                 max_rhs = rhs if max_rhs is None else max(max_rhs, rhs)
                 total_coeffs += n_vars
@@ -369,17 +443,18 @@ def replay_certificate(data, verbose=True):
         if bound > cap_mn:
             impossible_count += 1
 
-    require(not duals, f"{len(duals)} unused Farkas duals remain")
-    require(lookup_lower(proved, target) > zarankiewicz_cap(37, 37), "target (37,37,9,9) not refuted")
-    require(lookup_lower(proved, (24, 21, 6, 7)) > zarankiewicz_cap(24, 21), "subtarget (24,21,6,7) not refuted")
-    require(len(proved) == 14038 and stats["dual"] == 485, "unexpected proof inventory")
-    require(total_coeffs == 9863 and impossible_count == 2037, "unexpected certificate totals")
+    _require(not duals, f"{len(duals)} unused Farkas duals remain")
+    _require(lookup_lower(proved, target) > zarankiewicz_cap(37, 37), "target (37,37,9,9) not refuted")
+    _require(lookup_lower(proved, (24, 21, 6, 7)) > zarankiewicz_cap(24, 21), "subtarget (24,21,6,7) not refuted")
+    _require(len(proved) == 14038 and stats["dual"] == 485, "unexpected proof inventory")
+    _require(total_coeffs == 9863 and impossible_count == 2037, "unexpected certificate totals")
+    _require(max_rhs is not None and _is_exact_int(max_rhs) and max_rhs < 0, "invalid max_rhs")
     if verbose:
         print(
             f"CERTIFICATE PASS claims={len(proved)} duals={stats['dual']} "
             f"coeffs={total_coeffs} impossible={impossible_count} "
             f"cap(37,37)={zarankiewicz_cap(37,37)} max_rhs={max_rhs} "
-            f"exclusions={dict(stats)} sha256={digest(CERT_PATH)[:16]}..."
+            f"exclusions={dict(stats)} sha256={digest(cert_path)[:16]}..."
         )
     return {
         "claims": len(proved),
@@ -391,19 +466,104 @@ def replay_certificate(data, verbose=True):
     }
 
 
+def load_scoreboard(scoreboard_path: Path = SCOREBOARD_PATH):
+    _require(scoreboard_path.is_file(), f"missing scoreboard file: {scoreboard_path.name}")
+    return loads_strict_json(scoreboard_path.read_bytes())
+
+
+def verify_scoreboard_data(scoreboard, witness_edges_by_file, cert_stats):
+    _require(isinstance(scoreboard, dict), "SCOREBOARD.json must be a JSON object")
+    deliverables = scoreboard.get("core_deliverables")
+    _require(isinstance(deliverables, dict), "SCOREBOARD.json missing core_deliverables object")
+    expected_keys = {"BR(2,7)_eq_25", "BR(2,8)_eq_32", "BR(2,6)_ge_19", "BR(2,9)_le_37"}
+    _require(set(deliverables) == expected_keys, "SCOREBOARD.json core_deliverables keys mismatch")
+
+    for key in sorted(expected_keys):
+        entry = deliverables[key]
+        _require(isinstance(entry, dict), f"SCOREBOARD.json {key} must be an object")
+        _require(entry.get("status") == "PASS", f"SCOREBOARD.json {key} status is not PASS")
+
+    br27 = deliverables["BR(2,7)_eq_25"]
+    _require(
+        br27.get("witness") == "certificates/witnesses/w7_24.txt"
+        and _is_exact_int(br27.get("witness_edges"))
+        and br27["witness_edges"] == witness_edges_by_file["w7_24.txt"]
+        and _is_exact_int(br27.get("rect_certificate_claims"))
+        and br27["rect_certificate_claims"] == 1837,
+        "SCOREBOARD.json BR(2,7)_eq_25 fields mismatch",
+    )
+
+    br28 = deliverables["BR(2,8)_eq_32"]
+    _require(
+        br28.get("witness") == "certificates/witnesses/w8_31.txt"
+        and _is_exact_int(br28.get("witness_edges"))
+        and br28["witness_edges"] == witness_edges_by_file["w8_31.txt"],
+        "SCOREBOARD.json BR(2,8)_eq_32 fields mismatch",
+    )
+
+    br26 = deliverables["BR(2,6)_ge_19"]
+    br26_witnesses = br26.get("witnesses")
+    _require(
+        isinstance(br26_witnesses, list) and len(br26_witnesses) == 2,
+        "SCOREBOARD.json BR(2,6)_ge_19 witnesses list mismatch",
+    )
+    seen_br26 = {}
+    for item in br26_witnesses:
+        _require(
+            isinstance(item, dict)
+            and isinstance(item.get("file"), str)
+            and _is_exact_int(item.get("edges")),
+            "SCOREBOARD.json BR(2,6)_ge_19 witness entry malformed",
+        )
+        _require(item["file"] not in seen_br26, "SCOREBOARD.json duplicate BR(2,6) witness entry")
+        seen_br26[item["file"]] = item["edges"]
+    _require(
+        seen_br26 == {
+            "certificates/witnesses/best18_79.txt": witness_edges_by_file["best18_79.txt"],
+            "certificates/witnesses/w6_18.txt": witness_edges_by_file["w6_18.txt"],
+        },
+        "SCOREBOARD.json BR(2,6)_ge_19 witness counts mismatch",
+    )
+
+    br29 = deliverables["BR(2,9)_le_37"]
+    _require(
+        br29.get("certificate_file") == "certificates/exact_flow_cert_br27_br29.json"
+        and _is_exact_int(br29.get("distinct_claims"))
+        and br29["distinct_claims"] == cert_stats["claims"]
+        and _is_exact_int(br29.get("farkas_duals"))
+        and br29["farkas_duals"] == cert_stats["duals"]
+        and _is_exact_int(br29.get("variable_coefficients"))
+        and br29["variable_coefficients"] == cert_stats["coeffs"]
+        and _is_exact_int(br29.get("impossible_instances"))
+        and br29["impossible_instances"] == cert_stats["impossible"]
+        and _is_exact_int(br29.get("floating_point_operations"))
+        and br29["floating_point_operations"] == 0,
+        "SCOREBOARD.json BR(2,9)_le_37 receipt mismatch",
+    )
+
+
+def verify_scoreboard(witness_results, cert_stats, scoreboard_path: Path = SCOREBOARD_PATH, verbose: bool = True):
+    scoreboard = load_scoreboard(scoreboard_path)
+    witness_edges_by_file = {name: stats["red_edges"] for name, (_, stats) in witness_results.items()}
+    verify_scoreboard_data(scoreboard, witness_edges_by_file, cert_stats)
+    if verbose:
+        print(f"SCOREBOARD PASS deliverables=4 sha256={digest(scoreboard_path)[:16]}...")
+    return scoreboard
+
+
 def expect_reject(label: str, fn):
     try:
         fn()
     except VerificationError as exc:
         print(f"CONTROL REJECT [{label}]: {exc}")
         return
-    raise AssertionError(f"HOSTILE CONTROL ACCEPTED: {label}")
+    raise RuntimeError(f"HOSTILE CONTROL ACCEPTED: {label}")
 
 
 def run_negative_controls(witness_results):
     # 1. Planted red K_(2,2) in 31x31 witness
     w31 = list(witness_results["w8_31.txt"][0])
-    assert w31[0][2] == "0"
+    _require(w31[0][2] == "0", "unexpected fixture entry at w8_31[0][2]")
     w31[0] = w31[0][:2] + "1" + w31[0][3:]
     expect_reject("planted red K_(2,2) in w8_31", lambda: check_witness_matrix(w31, 31, 8))
 
@@ -421,13 +581,13 @@ def run_negative_controls(witness_results):
     # 4. Float rejection in JSON parser
     expect_reject(
         "floating-point literal in JSON",
-        lambda: json.loads('{"x": 1.0}', parse_float=_reject_float, parse_constant=_reject_float),
+        lambda: loads_strict_json('{"x": 1.0}'),
     )
 
     # 5. Duplicate JSON key rejection
     expect_reject(
         "duplicate JSON key",
-        lambda: json.loads('{"a": 1, "a": 2}', object_pairs_hook=_unique_pairs),
+        lambda: loads_strict_json('{"a": 1, "a": 2}'),
     )
 
     # 6. Sign flip in Farkas equality weight
@@ -464,9 +624,171 @@ def run_negative_controls(witness_results):
     print("ALL 11 HOSTILE NEGATIVE CONTROLS REJECTED AS EXPECTED.")
 
 
-def main():
+def run_selftest():
+    witness_results = {
+        filename: (
+            (WITNESS_DIR / filename).read_text(encoding="ascii").splitlines(),
+            {"red_edges": expected_edges},
+        )
+        for filename, _, _, _, expected_edges in WITNESS_SPECS
+    }
+    run_negative_controls(witness_results)
+
+    base_cert = load_certificate()
+    cert_stats = replay_certificate(base_cert, verbose=False)
+    base_scoreboard = load_scoreboard()
+    expected_edges_by_file = {name: stats["red_edges"] for name, (_, stats) in witness_results.items()}
+    verify_scoreboard_data(base_scoreboard, expected_edges_by_file, cert_stats)
+
+    key = "33,37,9,9,201"
+    extended = 0
+
+    def check(label, fn):
+        nonlocal extended
+        expect_reject(label, fn)
+        extended += 1
+
+    # Strict JSON parser hardening controls
+    check("JSON NaN constant", lambda: loads_strict_json('{"x": NaN}'))
+    check("JSON Infinity constant", lambda: loads_strict_json('{"x": Infinity}'))
+    check("JSON -Infinity constant", lambda: loads_strict_json('{"x": -Infinity}'))
+    check("JSON overflowing float 1e999", lambda: loads_strict_json('{"x": 1e999}'))
+    check("JSON overflowing float -1e999", lambda: loads_strict_json('{"x": -1e999}'))
+
+    # Witness hardening controls
+    bad_type_rows = list(witness_results["w6_18.txt"][0])
+    bad_type_rows[0] = 0
+    check("non-string row in witness matrix", lambda: check_witness_matrix(bad_type_rows, 18, 6))
+    check("boolean dimension n in witness check", lambda: check_witness_matrix(["00", "00"], True, 2))
+
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_dir = Path(tmp)
+        # Drop one red edge from w6_18.txt at (6, 11) (stays K_(2,2)-free and blue-K_(6,6)-free)
+        # to directly exercise both expected_edges and inclusion-maximality rejections.
+        w6_rows = list(witness_results["w6_18.txt"][0])
+        _require(w6_rows[6][11] == "1", "unexpected fixture entry at w6_18[6][11]")
+        w6_rows[6] = w6_rows[6][:11] + "0" + w6_rows[6][12:]
+        nonmax_path = tmp_dir / "w6_18.txt"
+        nonmax_path.write_text("\n".join(w6_rows) + "\n", encoding="ascii")
+        check(
+            "corrupted witness edge count",
+            lambda: verify_witness_file(nonmax_path, 18, 6, False, 78),
+        )
+        check(
+            "non-maximal witness rejected",
+            lambda: verify_witness_file(nonmax_path, 18, 6, False, 77),
+        )
+        bad_bytes_path = tmp_dir / "bad_bytes.txt"
+        bad_bytes_path.write_bytes(b"\xff\xfe\n")
+        check(
+            "non-ASCII bytes in witness file",
+            lambda: verify_witness_file(bad_bytes_path, 18, 6, False, 78),
+        )
+        check(
+            "missing witness file",
+            lambda: verify_witness_file(tmp_dir / "missing.txt", 18, 6, False, 78),
+        )
+
+    # Certificate schema, type, and bound controls
+    c = copy.deepcopy(base_cert)
+    c["max_dim"] = True
+    check("boolean max_dim in certificate", lambda: replay_certificate(c, verbose=False))
+
+    c = copy.deepcopy(base_cert)
+    c["extra_key"] = 1
+    check("extra top-level key in certificate", lambda: replay_certificate(c, verbose=False))
+
+    c = copy.deepcopy(base_cert)
+    c["claims"] = {}
+    check("non-list claims in certificate", lambda: replay_certificate(c, verbose=False))
+
+    c = copy.deepcopy(base_cert)
+    c["farkas_duals"] = []
+    check("non-dict farkas_duals in certificate", lambda: replay_certificate(c, verbose=False))
+
+    c = copy.deepcopy(base_cert)
+    c["claims"][0][4] = True
+    check("boolean bound in certificate claim", lambda: replay_certificate(c, verbose=False))
+
+    c = copy.deepcopy(base_cert)
+    c["claims"][0][4] = float("nan")
+    check("NaN bound in certificate claim", lambda: replay_certificate(c, verbose=False))
+
+    c = copy.deepcopy(base_cert)
+    c["farkas_duals"][key]["y_eq"][0] = float("inf")
+    check("Inf in Farkas dual vector", lambda: replay_certificate(c, verbose=False))
+
+    c = copy.deepcopy(base_cert)
+    c["farkas_duals"][key]["y_eq"].append(0)
+    check("Farkas dual dimension mismatch", lambda: replay_certificate(c, verbose=False))
+
+    c = copy.deepcopy(base_cert)
+    c["farkas_duals"]["99,99,9,9,1"] = {"y_eq": [0], "y_ub": [0]}
+    check("unused extra Farkas dual", lambda: replay_certificate(c, verbose=False))
+
+    c = copy.deepcopy(base_cert)
+    c["claims"].append(list(c["claims"][0]))
+    check("duplicate claim in certificate", lambda: replay_certificate(c, verbose=False))
+
+    # SCOREBOARD.json controls
+    sb = copy.deepcopy(base_scoreboard)
+    sb["core_deliverables"]["BR(2,7)_eq_25"]["witness_edges"] = 121
+    check(
+        "corrupted SCOREBOARD witness_edges",
+        lambda: verify_scoreboard_data(sb, expected_edges_by_file, cert_stats),
+    )
+
+    sb = copy.deepcopy(base_scoreboard)
+    sb["core_deliverables"]["BR(2,9)_le_37"]["floating_point_operations"] = False
+    check(
+        "boolean disguised as int in SCOREBOARD",
+        lambda: verify_scoreboard_data(sb, expected_edges_by_file, cert_stats),
+    )
+
+    sb = copy.deepcopy(base_scoreboard)
+    sb["core_deliverables"]["BR(2,9)_le_37"]["distinct_claims"] = 14039
+    check(
+        "corrupted SCOREBOARD distinct_claims",
+        lambda: verify_scoreboard_data(sb, expected_edges_by_file, cert_stats),
+    )
+
+    sb = copy.deepcopy(base_scoreboard)
+    sb["core_deliverables"]["BR(2,8)_eq_32"]["status"] = "FAIL"
+    check(
+        "non-PASS status in SCOREBOARD",
+        lambda: verify_scoreboard_data(sb, expected_edges_by_file, cert_stats),
+    )
+
+    sb = copy.deepcopy(base_scoreboard)
+    del sb["core_deliverables"]["BR(2,6)_ge_19"]
+    check(
+        "missing deliverable in SCOREBOARD",
+        lambda: verify_scoreboard_data(sb, expected_edges_by_file, cert_stats),
+    )
+
+    print(f"SELFTEST PASS: 11 core + {extended} extended hardening controls rejected as expected.")
+
+
+def parse_args(argv=None):
+    parser = argparse.ArgumentParser(
+        description="Standalone pure-integer verifier for bipartite Ramsey witnesses and certificates."
+    )
+    parser.add_argument(
+        "--selftest",
+        action="store_true",
+        help="Run -O-safe negative controls covering witnesses, Farkas duals, JSON strictness, and SCOREBOARD.json.",
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv=None):
+    args = parse_args(argv)
+    if args.selftest:
+        run_selftest()
+        return
     witness_results = verify_all_witnesses()
-    replay_certificate(load_certificate(), verbose=True)
+    cert_stats = replay_certificate(load_certificate(), verbose=True)
+    verify_scoreboard(witness_results, cert_stats, verbose=True)
     run_negative_controls(witness_results)
     print("FULL VERIFICATION COMPLETE: 100% PASS.")
 
